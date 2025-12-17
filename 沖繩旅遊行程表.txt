@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多人協作旅遊清單 - 記帳與預算</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for a clean, mobile-first design */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F0F8FF; /* Light blue-white for a subtle ocean/sand feel */
+        }
+        .tab-active {
+            border-bottom: 4px solid #06B6D4; /* Cyan 600 border for active tab (Okinawa Ocean) */
+            color: #1F2937; /* Dark text */
+            font-weight: 600;
+        }
+        .list-item-card {
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            transition: background-color 0.2s;
+        }
+        
+        /* Interactive buttons */
+        .packed-btn { background-color: #059669; color: white; box-shadow: 0 2px 4px rgba(5, 150, 105, 0.4); } /* Emerald 600 for Packed */
+        .unpack-btn { background-color: #FBBF24; color: #78350F; box-shadow: 0 2px 4px rgba(251, 191, 36, 0.4); } /* Yellow for Unpacked/Warning */
+        .luggage-tag { font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 9999px; }
+
+        /* Budget Styles */
+        .fixed-budget-card { border-left: 5px solid #0E7490; } /* Deep Cyan 700 - Fixed Costs NT$ */
+        .expense-record-card { border-left: 3px solid #F97316; } /* Orange 600 for expense - Variable Costs JPY¥ */
+        .total-summary-card { background-color: #0891B2; } /* Cyan 700 - Stronger Blue */
+
+        /* Itinerary Flight Card */
+        .flight-card {
+            background-color: #ECFEFF; /* Cyan 50 - Very Light Blue */
+            border: 1px solid #67E8F9; /* Cyan 300 */
+        }
+        
+        /* User Selector */
+        #user-selector-container {
+            border-bottom: 1px solid #E5E7EB;
+        }
+        .user-tag {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .user-tag-active {
+            background-color: #06B6D4; /* Cyan 600 */
+            color: white;
+            box-shadow: 0 2px 4px rgba(6, 182, 212, 0.4);
+        }
+        
+        /* Tab Icons Style - UPDATED: Increased size and centered for icon-only display */
+        .tab-icon {
+            width: 1.75rem;
+            height: 1.75rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+<div class="max-w-md mx-auto bg-white min-h-screen">
+    
+    <!-- Loading/Status Indicator -->
+    <div id="loadingIndicator" class="p-4 text-center bg-yellow-100 text-yellow-800 font-semibold">
+        載入中... 正在建立連線...
+    </div>
+
+    <!-- UPDATED: User Selector for Packing List and Budget -->
+    <div id="user-selector-container" class="p-3 bg-white hidden">
+        <p class="text-sm font-semibold text-gray-600 mb-2">旅伴清單/記帳簿:</p>
+        <div id="userSelector" class="flex space-x-2 overflow-x-auto pb-2">
+            <!-- User tags will be inserted here -->
+        </div>
+    </div>
+
+
+    <!-- UPDATED: Header/Tab Navigation with Icons Only -->
+    <div class="flex justify-around border-b border-gray-200 p-3 bg-white">
+        <!-- Itinerary Tab: 行程細節 (Clipboard List Icon) -->
+        <div id="tabItinerary" class="text-center p-2 cursor-pointer tab-active flex flex-col items-center justify-center w-1/4" onclick="showTab('itinerary')">
+            <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>
+            </svg>
+        </div>
+        <!-- Map Tab: 地圖導航 (Map Pin Icon) -->
+        <div id="tabMap" class="text-center p-2 text-gray-500 hover:text-gray-700 cursor-pointer flex flex-col items-center justify-center w-1/4" onclick="showTab('map')">
+            <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+        </div>
+        <!-- Budget Tab: 花費預算 (Wallet Icon) -->
+        <div id="tabBudget" class="text-center p-2 text-gray-500 hover:text-gray-700 cursor-pointer flex flex-col items-center justify-center w-1/4" onclick="showTab('budget')">
+            <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="16" x="2" y="4" rx="2" ry="2"/>
+                <path d="M22 7.5H4"/>
+                <path d="M12 11h.01"/>
+                <path d="M17 11h.01"/>
+            </svg>
+        </div>
+        <!-- Packing Tab: 行李清單 (Briefcase Icon) -->
+        <div id="tabPacking" class="text-center p-2 text-gray-500 hover:text-gray-700 cursor-pointer flex flex-col items-center justify-center w-1/4" onclick="showTab('packing')">
+            <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="14" x="2" y="7" rx="2"/><path d="M14 2h-4a2 2 0 0 0-2 2v3h8V4a2 2 0 0 0-2-2Z"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="p-4">
+
+        <!-- Tab 1: 行程細節 (Default View) -->
+        <div id="itineraryDetailView" class="space-y-6">
+            <div id="itineraryDetailContent">
+                <p class="text-center text-gray-500 py-10">正在同步行程資料...</p>
+            </div>
+        </div>
+
+        <!-- Tab 2: 地圖導航 (NEW View) -->
+        <div id="mapView" class="space-y-6 hidden">
+            <p class="text-sm text-gray-600 mb-4 bg-cyan-50 p-3 rounded-lg border-l-4 border-cyan-400">
+                點擊地點旁的「導航」按鈕，即可在新視窗中開啟 Google 地圖進行搜尋。下方新增了地點景點特色供參考。
+            </p>
+            <div id="mapContent">
+                <p class="text-center text-gray-500 py-10">正在整理地點資訊...</p>
+            </div>
+        </div>
+        
+        <!-- Tab 3: 花費預算 (Expense Tracker) -->
+        <div id="budgetView" class="space-y-6 hidden">
+            <p id="budgetTravelerMessage" class="text-sm font-semibold mb-4 bg-purple-100 p-3 rounded-lg border-l-4 border-purple-400 text-purple-800">
+                您正在檢視的是 **個人** 固定費用與變動記帳。
+            </p>
+
+            <!-- Fixed Expenses Summary -->
+            <div id="fixedExpensesSummary"></div>
+
+            <!-- Expense Tracking Form -->
+            <div class="bg-white rounded-lg p-4 shadow-lg border border-gray-200">
+                <h3 class="text-lg font-bold text-gray-800 mb-3 border-b pb-2">新增個人花費</h3>
+                <form id="expenseForm" onsubmit="addExpense(event)">
+                    <div class="mb-3">
+                        <label for="expenseDescription" class="block text-sm font-medium text-gray-700">項目描述 (必填)</label>
+                        <input type="text" id="expenseDescription" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-cyan-600 focus:border-cyan-600">
+                    </div>
+                    <div class="flex space-x-3 mb-4">
+                        <div class="flex-1">
+                            <label for="expenseAmount" class="block text-sm font-medium text-gray-700">金額 (JPY¥)</label>
+                            <input type="number" id="expenseAmount" required min="1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-cyan-600 focus:border-cyan-600">
+                        </div>
+                        <div class="flex-1">
+                            <label for="expenseCategory" class="block text-sm font-medium text-gray-700">類別</label>
+                            <select id="expenseCategory" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border bg-white focus:ring-cyan-600 focus:border-cyan-600">
+                                <option value="餐飲與零食">餐飲與零食</option>
+                                <option value="購物與紀念品">購物與紀念品</option>
+                                <option value="交通與油費">交通與油費</option>
+                                <option value="景點與娛樂 (臨購)">景點與娛樂</option>
+                                <option value="其他">其他</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" id="addExpenseBtn" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-4 rounded-lg transition duration-150 shadow-md">
+                        新增記帳
+                    </button>
+                </form>
+            </div>
+            
+            <!-- Expense Tracking List -->
+            <div id="trackedExpensesList">
+                <!-- Records and total sum will be rendered here -->
+            </div>
+        </div>
+
+        <!-- Tab 4: 行李清單 -->
+        <div id="packingListView" class="space-y-6 hidden">
+            <p id="packingListUserMessage" class="text-sm font-semibold mb-4 bg-yellow-100 p-3 rounded-lg border-l-4 border-yellow-400 text-yellow-800">
+                您正在檢視的是**個人**打包清單。請切換上方的標籤來檢視不同旅伴的清單。
+            </p>
+            <div id="packingListContent">
+                <p class="text-center text-gray-500 py-10">正在同步清單資料...</p>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, setDoc, updateDoc, getDoc, setLogLev
